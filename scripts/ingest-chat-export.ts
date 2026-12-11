@@ -188,6 +188,9 @@ async function main() {
       spaceType = "GROUP_CHAT";
     }
 
+    // Permanently skip private 1:1 Direct Messages
+    if (spaceType === "DIRECT_MESSAGE") continue;
+
     // Determinar display name do espaço
     let displayName = meta.displayName;
     if (!displayName) {

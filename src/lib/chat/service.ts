@@ -38,21 +38,20 @@ export class ChatQueryService {
 
       const userEmail = appUser.email.toLowerCase();
 
-      // Find all spaces where this user sent messages or is a DM participant
+      // Find all non-DM spaces where this user sent messages
       const authorizedSpaces = await prisma.chatSpace.findMany({
         where: {
-          OR: [
-            { messages: { some: { senderEmail: { equals: userEmail, mode: "insensitive" } } } },
-            { spaceType: "DIRECT_MESSAGE", displayName: { equals: appUser.displayName, mode: "insensitive" } },
-          ],
+          spaceType: { not: "DIRECT_MESSAGE" },
+          messages: { some: { senderEmail: { equals: userEmail, mode: "insensitive" } } },
         },
         select: { id: true },
       });
       const spaceIds = authorizedSpaces.map((s) => s.id);
 
-      // Find all messages in those spaces (or sent by this user anywhere)
+      // Find all messages in those spaces (or sent by this user in non-DM spaces)
       const messages = await prisma.chatMessage.findMany({
         where: {
+          chatSpace: { spaceType: { not: "DIRECT_MESSAGE" } },
           OR: [
             { senderEmail: { equals: userEmail, mode: "insensitive" } },
             { chatSpaceId: { in: spaceIds } },
@@ -78,11 +77,12 @@ export class ChatQueryService {
 
   /**
    * Helper to build Prisma where clause ensuring a ChatSpace belongs to the specified user.
-   * Matches spaces from the user's backup archive, where they sent messages, where they are a participant,
-   * where userAccess was granted, or direct messages matching their identity.
+   * Matches non-DM spaces from the user's backup archive, where they sent messages, where they are a participant,
+   * or where userAccess was granted. DIRECT_MESSAGE is permanently excluded.
    */
-  public getAuthorizedSpaceWhere(appUserId: string, userEmail: string, displayName: string) {
+  public getAuthorizedSpaceWhere(appUserId: string, userEmail: string, _displayName?: string) {
     return {
+      spaceType: { not: "DIRECT_MESSAGE" },
       OR: [
         {
           chatArchive: {
@@ -118,60 +118,37 @@ export class ChatQueryService {
             },
           },
         },
-        {
-          spaceType: "DIRECT_MESSAGE",
-          displayName: { equals: displayName, mode: "insensitive" as const },
-        },
       ],
     };
   }
 
   /**
-   * List spaces where the user has access.
+   * List spaces where the user has access (SPACE and GROUP_CHAT only; DIRECT_MESSAGE is permanently removed).
    * STRICT PRIVACY & SECURITY: Under no circumstances can any user (even ADMIN) view chat spaces of other accounts.
    * Access is strictly restricted to the authenticated responsible user account.
    */
   public async getUserSpaces(appUserId: string, _role?: string) {
     const appUser = await prisma.appUser.findUnique({
       where: { id: appUserId },
-      select: { id: true, email: true, displayName: true, chatAllowDms: true, chatAllowSpaces: true },
+      select: { id: true, email: true, displayName: true, chatAllowSpaces: true },
     });
     if (!appUser) return [];
 
-    const allowDms = appUser.chatAllowDms ?? true;
     const allowSpaces = appUser.chatAllowSpaces ?? true;
-
-    // If both DMs and Spaces are disabled, return empty list immediately
-    if (!allowDms && !allowSpaces) {
+    if (!allowSpaces) {
       return [];
     }
 
     const userEmail = appUser.email.toLowerCase();
-    const userName = appUser.displayName.toLowerCase();
 
     // Trigger sync in background to ensure database records are persistent
     this.syncUserChatAccess(appUserId).catch(() => {});
 
-    // STRICT ISOLATION: Always filter spaces belonging to this user account only
+    // STRICT ISOLATION: Always filter non-DM spaces belonging to this user account only
     const authorizedWhere = this.getAuthorizedSpaceWhere(appUserId, userEmail, appUser.displayName);
 
-    // Filter by spaceType based on granular permissions
-    let typeFilter: any = undefined;
-    if (allowDms && !allowSpaces) {
-      typeFilter = { equals: "DIRECT_MESSAGE" };
-    } else if (!allowDms && allowSpaces) {
-      typeFilter = { not: "DIRECT_MESSAGE" };
-    }
-
-    const whereClause: any = {
-      ...authorizedWhere,
-    };
-    if (typeFilter) {
-      whereClause.spaceType = typeFilter;
-    }
-
     const spaces = await prisma.chatSpace.findMany({
-      where: whereClause,
+      where: authorizedWhere,
       include: {
         _count: {
           select: { messages: true },
@@ -180,54 +157,31 @@ export class ChatQueryService {
       orderBy: { displayName: "asc" },
     });
 
-    // Adapt display name for direct messages:
-    // If the DM space displayName is the user's OWN name (e.g. "Ana Rodrigues"),
-    // show the name of the OTHER participant in that conversation (e.g. "André Gabry")
-    const spacesWithAdjustedName = await Promise.all(
-      spaces.map(async (s) => {
-        if (s.spaceType === "DIRECT_MESSAGE" && s.displayName?.toLowerCase() === userName) {
-          const otherSender = await prisma.chatMessage.findFirst({
-            where: {
-              chatSpaceId: s.id,
-              senderEmail: { not: userEmail, mode: "insensitive" },
-              senderName: { not: null },
-            },
-            select: { senderName: true, senderEmail: true },
-          });
-          if (otherSender?.senderName) {
-            return {
-              ...s,
-              displayName: otherSender.senderName,
-            };
-          }
-        }
-        return s;
-      })
-    );
-
-    return spacesWithAdjustedName;
+    return spaces;
   }
 
   /**
    * Get chronological messages for a conversation space with pagination.
-   * STRICT PRIVACY: Verifies that the space belongs to the authenticated user.
+   * STRICT PRIVACY: Verifies that the space belongs to the authenticated user and is not a DIRECT_MESSAGE.
    */
   public async getSpaceMessages(params: GetMessagesParams) {
     const { spaceId, appUserId, role, limit = 100, cursor, startDate, endDate, query, order = "asc" } = params;
 
     const appUser = await prisma.appUser.findUnique({
       where: { id: appUserId },
-      select: { id: true, email: true, displayName: true, chatAllowDms: true, chatAllowSpaces: true },
+      select: { id: true, email: true, displayName: true, chatAllowSpaces: true },
     });
     if (!appUser) {
       throw new Error("Utilizador não encontrado.");
     }
     const userEmail = appUser.email.toLowerCase();
 
-    const allowDms = appUser.chatAllowDms ?? true;
     const allowSpaces = appUser.chatAllowSpaces ?? true;
+    if (!allowSpaces) {
+      throw new Error("O seu acesso aos espaços e grupos de chat está restrito pelo Administrador.");
+    }
 
-    // STRICT ISOLATION: Verify that this specific space belongs to the user
+    // STRICT ISOLATION: Verify that this specific space belongs to the user and is not DIRECT_MESSAGE
     const authorizedWhere = this.getAuthorizedSpaceWhere(appUserId, userEmail, appUser.displayName);
     const authorizedSpace = await prisma.chatSpace.findFirst({
       where: {
@@ -237,17 +191,8 @@ export class ChatQueryService {
       select: { id: true, spaceType: true },
     });
 
-    if (!authorizedSpace) {
+    if (!authorizedSpace || authorizedSpace.spaceType === "DIRECT_MESSAGE") {
       throw new Error("Não tem permissão para aceder a esta conversa arquivada.");
-    }
-
-    // Check granular sub-permissions (DMs vs Spaces)
-    const isDm = authorizedSpace.spaceType === "DIRECT_MESSAGE";
-    if (isDm && !allowDms) {
-      throw new Error("O seu acesso às mensagens diretas está restrito pelo Administrador.");
-    }
-    if (!isDm && !allowSpaces) {
-      throw new Error("O seu acesso aos espaços e canais de equipa está restrito pelo Administrador.");
     }
 
     const whereClause: any = {

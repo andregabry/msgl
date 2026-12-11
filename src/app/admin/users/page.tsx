@@ -378,30 +378,28 @@ export default function PlatformUsersPage() {
   const handleOpenPermissions = (u: UserItem) => {
     setEditingUser(u);
 
-    const userAllowDms = u.chatAllowDms !== false;
     const userAllowSpaces = u.chatAllowSpaces !== false;
-    const hasAnyChat = userAllowDms || userAllowSpaces;
 
-    setPermChatDms(userAllowDms);
+    setPermChatDms(false);
     setPermChatSpaces(userAllowSpaces);
 
     if (u.role === "ADMIN") {
       setPermAdmin(true);
       setPermChat(true);
-      setPermChatDms(true);
+      setPermChatDms(false);
       setPermChatSpaces(true);
       setPermBackups(true);
       setPermMigration(true);
       setPermAudit(true);
     } else if (u.role === "BACKUP_OPERATOR") {
       setPermAdmin(false);
-      setPermChat(hasAnyChat);
+      setPermChat(userAllowSpaces);
       setPermBackups(true);
       setPermMigration(false);
       setPermAudit(true);
     } else if (u.role === "MIGRATION_OPERATOR") {
       setPermAdmin(false);
-      setPermChat(hasAnyChat);
+      setPermChat(userAllowSpaces);
       setPermBackups(false);
       setPermMigration(true);
       setPermAudit(true);
@@ -415,7 +413,7 @@ export default function PlatformUsersPage() {
       setPermAudit(true);
     } else {
       setPermAdmin(false);
-      setPermChat(hasAnyChat);
+      setPermChat(userAllowSpaces);
       setPermBackups(false);
       setPermMigration(false);
       setPermAudit(false);
@@ -426,36 +424,22 @@ export default function PlatformUsersPage() {
 
   const handleToggleChatMain = (enable: boolean) => {
     setPermChat(enable);
+    setPermChatSpaces(enable);
     if (!enable && permAdmin) {
       setPermAdmin(false);
     }
-    if (enable) {
-      if (!permChatDms && !permChatSpaces) {
-        setPermChatDms(true);
-        setPermChatSpaces(true);
-      }
-    }
   };
 
-  const handleToggleChatDms = (enable: boolean) => {
-    setPermChatDms(enable);
-    if (enable && !permChat) {
-      setPermChat(true);
-    }
-    if (!enable && !permChatSpaces) {
-      setPermChat(false);
-      if (permAdmin) setPermAdmin(false);
-    }
+  const handleToggleChatDms = (_enable: boolean) => {
+    // Private 1:1 DMs are permanently eliminated from the system
+    setPermChatDms(false);
   };
 
   const handleToggleChatSpaces = (enable: boolean) => {
     setPermChatSpaces(enable);
-    if (enable && !permChat) {
-      setPermChat(true);
-    }
-    if (!enable && !permChatDms) {
-      setPermChat(false);
-      if (permAdmin) setPermAdmin(false);
+    setPermChat(enable);
+    if (!enable && permAdmin) {
+      setPermAdmin(false);
     }
   };
 
@@ -463,7 +447,7 @@ export default function PlatformUsersPage() {
     setPermAdmin(enable);
     if (enable) {
       setPermChat(true);
-      setPermChatDms(true);
+      setPermChatDms(false);
       setPermChatSpaces(true);
       setPermBackups(true);
       setPermMigration(true);
@@ -501,13 +485,13 @@ export default function PlatformUsersPage() {
           email: editingUser.email,
           displayName: editingUser.displayName,
           role: computedRole,
-          chatAllowDms: permChat ? permChatDms : false,
+          chatAllowDms: false,
           chatAllowSpaces: permChat ? permChatSpaces : false,
           permissions: {
             chat: permChat,
-            chatAllowDms: permChat ? permChatDms : false,
+            chatAllowDms: false,
             chatAllowSpaces: permChat ? permChatSpaces : false,
-            dms: permChat ? permChatDms : false,
+            dms: false,
             spaces: permChat ? permChatSpaces : false,
             backups: permBackups,
             migration: permMigration,
@@ -649,13 +633,9 @@ export default function PlatformUsersPage() {
                             <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400">
                               /portal/chat (Sem Admin)
                             </span>
-                            {(u.chatAllowDms === false || u.chatAllowSpaces === false) && (
+                            {u.chatAllowSpaces === false && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                {u.chatAllowDms && !u.chatAllowSpaces
-                                  ? "DMs apenas"
-                                  : !u.chatAllowDms && u.chatAllowSpaces
-                                  ? "Espaços apenas"
-                                  : "Chat bloqueado"}
+                                Chat bloqueado
                               </span>
                             )}
                           </div>
@@ -664,13 +644,9 @@ export default function PlatformUsersPage() {
                             <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                               / (Hub Geral Administrativo)
                             </span>
-                            {(u.chatAllowDms === false || u.chatAllowSpaces === false) && (
+                            {u.chatAllowSpaces === false && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                {u.chatAllowDms && !u.chatAllowSpaces
-                                  ? "DMs apenas"
-                                  : !u.chatAllowDms && u.chatAllowSpaces
-                                  ? "Espaços apenas"
-                                  : "Chat bloqueado"}
+                                Chat bloqueado
                               </span>
                             )}
                           </div>
@@ -1322,7 +1298,7 @@ export default function PlatformUsersPage() {
                         Portal Google Chat (Histórico)
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        Consulta e pesquisa de mensagens, conversas diretas e anexos arquivados do Google Chat.
+                        Consulta e pesquisa de mensagens, espaços de equipa, grupos de chat e anexos arquivados do Google Chat.
                       </div>
                     </div>
                   </div>
@@ -1364,45 +1340,25 @@ export default function PlatformUsersPage() {
                     {!permChat && <span>(Desativado pelo módulo principal)</span>}
                   </div>
 
-                  {/* Sub-item A: Mensagens Diretas */}
-                  <div className="p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/60 bg-white/90 dark:bg-[#161f2a] flex items-center justify-between gap-3 shadow-xs">
+                  {/* Sub-item A: Mensagens Diretas (Eliminadas definitivamente) */}
+                  <div className="p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/60 bg-slate-50/80 dark:bg-[#131b24] flex items-center justify-between gap-3 opacity-70">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-7 h-7 rounded-md bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                      <div className="w-7 h-7 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
                         <User className="w-3.5 h-3.5" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                          Mensagens Diretas (DMs)
+                        <div className="text-xs font-bold text-slate-600 dark:text-slate-400 truncate">
+                          Mensagens Diretas (DMs) — Eliminadas
                         </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                          Acesso a conversas diretas 1:1 e mensagens privadas
+                        <div className="text-[10px] text-slate-400 dark:text-slate-500">
+                          Mensagens privadas 1:1 removidas definitivamente da base de dados e backups
                         </div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={permChatDms}
-                        disabled={!permChat}
-                        onClick={() => handleToggleChatDms(!permChatDms)}
-                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          permChat && permChatDms ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-700"
-                        }`}
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${
-                            permChat && permChatDms ? "translate-x-4" : "translate-x-0"
-                          }`}
-                        />
-                      </button>
-                      <span
-                        className={`text-[10px] font-bold uppercase w-14 text-right ${
-                          permChat && permChatDms ? "text-teal-600 dark:text-teal-400" : "text-slate-400"
-                        }`}
-                      >
-                        {permChat && permChatDms ? "Ligado" : "Desligado"}
+                      <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                        Eliminadas
                       </span>
                     </div>
                   </div>

@@ -76,7 +76,7 @@ export default function GoogleChatPortalPage() {
   const timelineRef = React.useRef<HTMLDivElement>(null);
 
   // Filters
-  const [spaceFilter, setSpaceFilter] = useState<"ALL" | "DIRECT_MESSAGE" | "SPACE">("ALL");
+  const [spaceFilter, setSpaceFilter] = useState<"ALL" | "SPACE" | "GROUP_CHAT">("ALL");
   const [spaceSearch, setSpaceSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -117,17 +117,7 @@ export default function GoogleChatPortalPage() {
         const d = await res.json();
         const u = d.user || null;
         setCurrentUser(u);
-        if (u) {
-          const allowDms = u.chatAllowDms !== false;
-          const allowSpaces = u.chatAllowSpaces !== false;
-          if (allowDms && !allowSpaces) {
-            setSpaceFilter("DIRECT_MESSAGE");
-          } else if (!allowDms && allowSpaces) {
-            setSpaceFilter("SPACE");
-          } else {
-            setSpaceFilter("ALL");
-          }
-        }
+        setSpaceFilter("ALL");
       } else {
         setCurrentUser(null);
       }
@@ -508,10 +498,10 @@ export default function GoogleChatPortalPage() {
     }
   }, [selectedSpace, startDate, endDate, conversationSearchActive, sortOrder]);
 
-  const canAccessDms = currentUser?.chatAllowDms !== false;
   const canAccessSpaces = currentUser?.chatAllowSpaces !== false;
 
   const filteredSpaces = spaces.filter((s) => {
+    if (s.spaceType === "DIRECT_MESSAGE") return false;
     if (spaceFilter !== "ALL" && s.spaceType !== spaceFilter) return false;
     if (spaceSearch.trim() && !s.displayName?.toLowerCase().includes(spaceSearch.toLowerCase())) {
       return false;
@@ -755,7 +745,7 @@ export default function GoogleChatPortalPage() {
           {/* --------------------------------------------------------------- */}
           <div className="w-full md:w-80 lg:w-96 h-full border-r border-slate-200 dark:border-slate-800 flex flex-col bg-slate-50/60 dark:bg-[#121921]/60 overflow-hidden shrink-0">
             {/* Filter by Space Type */}
-            {canAccessDms && canAccessSpaces ? (
+            {canAccessSpaces ? (
               <div className="p-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#15202c] flex items-center gap-1.5 shrink-0">
                 <button
                   onClick={() => setSpaceFilter("ALL")}
@@ -765,17 +755,7 @@ export default function GoogleChatPortalPage() {
                       : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                   }`}
                 >
-                  Todas ({spaces.length})
-                </button>
-                <button
-                  onClick={() => setSpaceFilter("DIRECT_MESSAGE")}
-                  className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition text-center ${
-                    spaceFilter === "DIRECT_MESSAGE"
-                      ? "bg-[#e95c0c] text-white shadow-xs"
-                      : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  Diretas (DMs)
+                  Todos ({spaces.length})
                 </button>
                 <button
                   onClick={() => setSpaceFilter("SPACE")}
@@ -787,29 +767,21 @@ export default function GoogleChatPortalPage() {
                 >
                   Espaços / Canais
                 </button>
-              </div>
-            ) : canAccessDms ? (
-              <div className="p-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#15202c] flex items-center justify-between shrink-0">
-                <span className="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-blue-500" /> Mensagens Diretas (DMs)
-                </span>
-                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                  {spaces.length} conversas
-                </span>
-              </div>
-            ) : canAccessSpaces ? (
-              <div className="p-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#15202c] flex items-center justify-between shrink-0">
-                <span className="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <Hash className="w-3.5 h-3.5 text-teal-500" /> Espaços & Canais de Equipa
-                </span>
-                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                  {spaces.length} salas
-                </span>
+                <button
+                  onClick={() => setSpaceFilter("GROUP_CHAT")}
+                  className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition text-center ${
+                    spaceFilter === "GROUP_CHAT"
+                      ? "bg-[#e95c0c] text-white shadow-xs"
+                      : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  Grupos
+                </button>
               </div>
             ) : (
               <div className="p-3 border-b border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs font-bold shrink-0 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-                <span>Acesso a conversas restrito pelo administrador</span>
+                <span>Acesso a espaços restrito pelo administrador</span>
               </div>
             )}
 
@@ -819,7 +791,7 @@ export default function GoogleChatPortalPage() {
                 <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Filtrar por nome do canal ou contacto..."
+                  placeholder="Filtrar por nome do espaço ou grupo..."
                   value={spaceSearch}
                   onChange={(e) => setSpaceSearch(e.target.value)}
                   className="w-full pl-8 pr-3 py-1.5 bg-white dark:bg-[#121921] border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:outline-none focus:border-[#e95c0c]"
@@ -829,7 +801,7 @@ export default function GoogleChatPortalPage() {
 
             {/* Conversations List */}
             <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
-              {!canAccessDms && !canAccessSpaces ? (
+              {!canAccessSpaces ? (
                 <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400 flex flex-col items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs">
                     <ShieldAlert className="w-6 h-6" />
@@ -837,7 +809,7 @@ export default function GoogleChatPortalPage() {
                   <div className="space-y-1">
                     <p className="font-bold text-slate-800 dark:text-slate-100">Acesso Restrito</p>
                     <p className="text-[11px] leading-relaxed max-w-xs mx-auto text-slate-500 dark:text-slate-400">
-                      O seu perfil tem restrição ativa para mensagens diretas e espaços. Para solicitar acesso, contacte o administrador do sistema.
+                      O seu perfil tem restrição ativa para espaços e grupos de chat. Para solicitar acesso, contacte o administrador do sistema.
                     </p>
                   </div>
                 </div>
@@ -853,7 +825,7 @@ export default function GoogleChatPortalPage() {
               ) : (
                 filteredSpaces.map((s) => {
                   const isSelected = selectedSpace?.id === s.id;
-                  const isDm = s.spaceType === "DIRECT_MESSAGE";
+                  const isGroup = s.spaceType === "GROUP_CHAT";
 
                   return (
                     <button
@@ -871,12 +843,12 @@ export default function GoogleChatPortalPage() {
                     >
                       <div
                         className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
-                          isDm
-                            ? "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
+                          isGroup
+                            ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
                             : "bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300"
                         }`}
                       >
-                        {isDm ? <User className="w-4 h-4" /> : <Hash className="w-4 h-4" />}
+                        {isGroup ? <Users className="w-4 h-4" /> : <Hash className="w-4 h-4" />}
                       </div>
 
                       <div className="flex-1 min-w-0">
@@ -895,7 +867,7 @@ export default function GoogleChatPortalPage() {
                         <div className="text-[11px] text-slate-400 dark:text-slate-500 font-medium flex items-center gap-1.5 mt-0.5">
                           <span>{s._count?.messages ?? 0} msgs</span>
                           <span>•</span>
-                          <span className="capitalize">{isDm ? "Conversa Direta" : "Espaço de Equipa"}</span>
+                          <span className="capitalize">{isGroup ? "Grupo de Chat" : "Espaço de Equipa"}</span>
                         </div>
                       </div>
                     </button>
@@ -925,7 +897,7 @@ export default function GoogleChatPortalPage() {
                             {selectedSpace.displayName}
                           </h2>
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
-                            {selectedSpace.spaceType === "DIRECT_MESSAGE" ? "Conversa Direta" : "Espaço"}
+                            {selectedSpace.spaceType === "GROUP_CHAT" ? "Grupo de Chat" : "Espaço"}
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-400 dark:text-slate-500 font-medium flex items-center gap-2 mt-0.5">
@@ -1327,7 +1299,7 @@ export default function GoogleChatPortalPage() {
                   )}
                 </div>
               </>
-            ) : !canAccessDms && !canAccessSpaces ? (
+            ) : !canAccessSpaces ? (
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50/40 dark:bg-[#121921]/40">
                 <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4 shadow-xs">
                   <ShieldAlert className="w-8 h-8" />
@@ -1336,7 +1308,7 @@ export default function GoogleChatPortalPage() {
                   Visualização de Chat Restrita
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm leading-relaxed">
-                  As permissões da sua conta para visualização de <strong>Mensagens Diretas</strong> e <strong>Espaços de Equipa</strong> estão desativadas pelo Administrador.
+                  A permissão da sua conta para visualização de <strong>Espaços e Grupos de Chat</strong> está desativada pelo Administrador.
                 </p>
               </div>
             ) : (

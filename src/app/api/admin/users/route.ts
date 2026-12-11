@@ -64,16 +64,11 @@ export async function POST(req: NextRequest) {
       else systemAccess = "MSGL";
     }
 
-    let chatAllowDms = true;
+    // Private 1:1 DMs were permanently removed from the system
+    const chatAllowDms = false;
     let chatAllowSpaces = true;
 
     if (body.permissions) {
-      if (typeof body.permissions.chatAllowDms === "boolean") {
-        chatAllowDms = body.permissions.chatAllowDms;
-      } else if (typeof body.permissions.dms === "boolean") {
-        chatAllowDms = body.permissions.dms;
-      }
-
       if (typeof body.permissions.chatAllowSpaces === "boolean") {
         chatAllowSpaces = body.permissions.chatAllowSpaces;
       } else if (typeof body.permissions.spaces === "boolean") {
@@ -82,11 +77,9 @@ export async function POST(req: NextRequest) {
 
       // If the main chat permission is disabled
       if (body.permissions.chat === false) {
-        chatAllowDms = false;
         chatAllowSpaces = false;
       }
     } else {
-      if (typeof body.chatAllowDms === "boolean") chatAllowDms = body.chatAllowDms;
       if (typeof body.chatAllowSpaces === "boolean") chatAllowSpaces = body.chatAllowSpaces;
     }
 

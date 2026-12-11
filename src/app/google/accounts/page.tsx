@@ -45,7 +45,7 @@ export default function GoogleAccountsPage() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   // Google Chat Tab Filters & Spaces
-  const [chatFilter, setChatFilter] = useState<"ALL" | "DIRECT_MESSAGE" | "SPACE" | "GROUP_CHAT">("ALL");
+  const [chatFilter, setChatFilter] = useState<"ALL" | "SPACE" | "GROUP_CHAT">("ALL");
   const [chatSearch, setChatSearch] = useState("");
   const [chatSpacesList, setChatSpacesList] = useState<any[]>([]);
   const [loadingChatSpaces, setLoadingChatSpaces] = useState(false);
@@ -766,7 +766,7 @@ export default function GoogleAccountsPage() {
                 const totalAttachments = chatArchive?.totalAttachments || 0;
 
                 const filteredSpaces = chatSpacesList.filter((s: any) => {
-                  if (chatFilter === "DIRECT_MESSAGE" && s.spaceType !== "DIRECT_MESSAGE") return false;
+                  if (s.spaceType === "DIRECT_MESSAGE") return false;
                   if (chatFilter === "GROUP_CHAT" && s.spaceType !== "GROUP_CHAT") return false;
                   if (chatFilter === "SPACE" && s.spaceType !== "SPACE") return false;
                   if (chatSearch.trim()) {

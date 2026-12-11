@@ -31,6 +31,9 @@ export async function GET(
             chatArchives: {
               include: {
                 spaces: {
+                  where: {
+                    spaceType: { not: "DIRECT_MESSAGE" },
+                  },
                   include: {
                     _count: {
                       select: { messages: true },

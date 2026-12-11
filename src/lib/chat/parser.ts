@@ -57,6 +57,10 @@ export class GoogleChatArchiveService {
 
     for (const msg of extractedMessages) {
       try {
+        // Permanently skip private 1:1 Direct Messages
+        if (msg.spaceType === "DIRECT_MESSAGE") {
+          continue;
+        }
         // Resolve or create Space
         let spaceId = spaceCache.get(msg.spaceName);
         if (!spaceId) {

@@ -99,32 +99,31 @@ export class ChatAttachmentService {
     if (actorUserId) {
       const appUser = await prisma.appUser.findUnique({
         where: { id: actorUserId },
-        select: { id: true, email: true, displayName: true, role: true, chatAllowDms: true, chatAllowSpaces: true },
+        select: { id: true, email: true, displayName: true, role: true, chatAllowSpaces: true },
       });
       if (!appUser) {
         throw new Error("Utilizador não autenticado.");
       }
 
-      // Granular restrictions: DMs vs Spaces
+      // Permanently deny access to DIRECT_MESSAGE attachments & enforce Spaces permission
       const space = (attachment.chatMessage as any)?.chatSpace;
-      const isDm = space?.spaceType === "DIRECT_MESSAGE";
-      if (isDm && appUser.chatAllowDms === false) {
-        throw new Error("Acesso ao anexo de mensagem direta restrito pelo Administrador.");
+      if (space?.spaceType === "DIRECT_MESSAGE") {
+        throw new Error("As mensagens privadas (DMs) foram eliminadas permanentemente do sistema.");
       }
-      if (!isDm && appUser.chatAllowSpaces === false) {
+      if (appUser.chatAllowSpaces === false) {
         throw new Error("Acesso ao anexo de espaço/canal restrito pelo Administrador.");
       }
 
       // Admins and Managers have global administrative access
       if (appUser.role !== "ADMIN" && appUser.role !== "GESTOR") {
         const userEmail = appUser.email.toLowerCase();
-        const space = (attachment.chatMessage as any)?.chatSpace;
         const isTeamSpace = space?.spaceType === "SPACE";
 
         if (!isTeamSpace) {
           const authorizedSpace = await prisma.chatSpace.findFirst({
             where: {
               id: attachment.chatMessage.chatSpaceId,
+              spaceType: { not: "DIRECT_MESSAGE" },
               OR: [
                 {
                   chatArchive: {
@@ -143,10 +142,6 @@ export class ChatAttachmentService {
                       ],
                     },
                   },
-                },
-                {
-                  spaceType: "DIRECT_MESSAGE",
-                  displayName: { equals: appUser.displayName, mode: "insensitive" },
                 },
               ],
             },
